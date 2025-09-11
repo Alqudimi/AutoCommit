@@ -1,0 +1,82 @@
+# AutoCommit Development Docker Compose
+# Developed by Alqudimi Technology - All rights reserved
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: autocommit-postgres-dev
+    environment:
+      POSTGRES_DB: autocommit
+      POSTGRES_USER: autocommit
+      POSTGRES_PASSWORD: autocommit_dev_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - autocommit-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: autocommit-redis-dev
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - autocommit-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: autocommit-backend-dev
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=postgresql://autocommit:autocommit_dev_password@postgres:5432/autocommit
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=dev-secret-key-change-in-production
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-your-github-token}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-your-openai-key}
+    volumes:
+      - ./backend:/app
+      - ./logs:/app/logs
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+    networks:
+      - autocommit-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: autocommit-frontend-dev
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - autocommit-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  autocommit-network:
+    driver: bridge
+
